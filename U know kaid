@@ -1,0 +1,225 @@
+task.wait(0.5)
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+-- 1. UI CLEANUP & MOBILE-OPTIMIZED FRAMEWORKS
+if PlayerGui:FindFirstChild("BentagaFinal") then PlayerGui.BentagaFinal:Destroy() end
+
+local ScreenGui = Instance.new("ScreenGui", PlayerGui); ScreenGui.Name = "BentagaFinal"; ScreenGui.ResetOnSpawn = false
+local Main = Instance.new("Frame", ScreenGui)
+Main.Size = UDim2.new(0, 240, 0, 530); Main.Position = UDim2.new(0.5, -120, 0.5, -265)
+Main.BackgroundColor3 = Color3.fromRGB(18, 18, 18); Main.Active = true; Main.Draggable = true
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 8)
+local Stroke = Instance.new("UIStroke", Main); Stroke.Color = Color3.fromRGB(255, 0, 120); Stroke.Thickness = 1.5
+
+local Header = Instance.new("TextLabel", Main)
+Header.Size = UDim2.new(1, 0, 0, 40); Header.Text = "kaid W K L N Comp"; Header.TextColor3 = Color3.fromRGB(255, 255, 255)
+Header.Font = Enum.Font.GothamBold; Header.TextSize = 13; Header.BackgroundTransparency = 1
+
+-- 2. DYNAMIC NETWORK SCANNER
+local Remotes = { Combat = nil, Block = nil, Stomp = nil }
+local function ScanRemotes()
+    pcall(function()
+        for _, obj in ipairs(game:GetService("ReplicatedStorage"):GetDescendants()) do
+            if obj:IsA("RemoteEvent") then
+                local name = obj.Name:lower()
+                if name:find("punch") or name:find("attack") or name:find("hit") or name:find("combat") then Remotes.Combat = obj
+                elseif name:find("block") or name:find("defend") or name:find("guard") then Remotes.Block = obj
+                elseif name:find("stomp") or name:find("finish") or name:find("downed") then Remotes.Stomp = obj end
+            end
+        end
+    end)
+end
+ScanRemotes()
+
+-- 3. STATE & UI ENGINE GENERATION
+local Toggles = { Hitbox = false, ShowHitbox = true, Killaura = false, AutoBlock = false, AutoStomp = false, Speed = false, InfJump = false, NoClip = false, FullBright = false }
+local TargetSize = Vector3.new(4, 4, 4)
+
+-- Scrolling Container for Resizing (Optimized with CanvasClips to save memory)
+local Container = Instance.new("ScrollingFrame", Main)
+Container.Size = UDim2.new(1, 0, 1, -40); Container.Position = UDim2.new(0, 0, 0, 40)
+Container.BackgroundTransparency = 1; Container.BorderSizePixel = 0
+Container.ScrollBarThickness = 4; Container.CanvasSize = UDim2.new(0, 0, 0, 440)
+local Layout = Instance.new("UIListLayout", Container)
+Layout.HorizontalAlignment = Enum.HorizontalAlignment.Center; Layout.Padding = UDim.new(0, 6)
+
+-- Resizable Bounding Window Feature
+local ResizeHandle = Instance.new("ImageButton", Main)
+ResizeHandle.Size = UDim2.new(0, 16, 0, 16); ResizeHandle.Position = UDim2.new(1, -16, 1, -16)
+ResizeHandle.BackgroundTransparency = 1; ResizeHandle.Image = "rbxassetid://6031093158"
+ResizeHandle.ImageColor3 = Color3.fromRGB(255, 0, 120)
+
+local isResizing = false
+ResizeHandle.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        isResizing = true
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if isResizing and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local mousePos = UserInputService:GetMouseLocation()
+        local newWidth = math.max(180, mousePos.X - Main.AbsolutePosition.X)
+        local newHeight = math.max(200, mousePos.Y - Main.AbsolutePosition.Y - 36)
+        Main.Size = UDim2.new(0, newWidth, 0, newHeight)
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        isResizing = false
+    end
+end)
+
+local function AddToggle(text, key)
+    local btn = Instance.new("TextButton", Container)
+    btn.Size = UDim2.new(0.9, 0, 0, 34); btn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+    btn.Text = text .. " [OFF]"; btn.TextColor3 = Color3.fromRGB(200, 200, 200)
+    btn.Font = Enum.Font.GothamSemibold; btn.TextSize = 12
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 4)
+
+    if key == "ShowHitbox" then
+        btn.Text = text .. " [ON]"; btn.BackgroundColor3 = Color3.fromRGB(255, 0, 120); btn.TextColor3 = Color3.new(1, 1, 1)
+    end
+
+    btn.MouseButton1Click:Connect(function()
+        Toggles[key] = not Toggles[key]
+        btn.Text = text .. (Toggles[key] and " [ON]" or " [OFF]")
+        btn.BackgroundColor3 = Toggles[key] and Color3.fromRGB(255, 0, 120) or Color3.fromRGB(30, 30, 30)
+        btn.TextColor3 = Toggles[key] and Color3.new(1, 1, 1) or Color3.fromRGB(200, 200, 200)
+    end)
+end
+
+AddToggle("Head Hitbox Engine", "Hitbox")
+AddToggle("Show Hitbox (Visual)", "ShowHitbox")
+AddToggle("Combat Killaura", "Killaura")
+AddToggle("Perfect Auto-Block", "AutoBlock")
+AddToggle("Instant Auto-Stomp", "AutoStomp")
+AddToggle("Anti-Lag Speed", "Speed")
+AddToggle("Infinite Jump", "InfJump")
+AddToggle("No Clip Doors", "NoClip")
+AddToggle("FullBright Map", "FullBright")
+
+-- 4. PC HOTKEY TOGGLE HANDLER (Press 'Z' to hide/show)
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if not gameProcessed and input.KeyCode == Enum.KeyCode.Z then
+        Main.Visible = not Main.Visible
+    end
+end)
+
+-- Universal Hide / Mobile Touch Friendly Button
+local Mini = Instance.new("TextButton", ScreenGui)
+Mini.Size = UDim2.new(0, 60, 0, 30); Mini.Position = UDim2.new(0.5, -30, 0, 10)
+Mini.BackgroundColor3 = Color3.fromRGB(20, 20, 20); Mini.Text = "HIDE"; Mini.TextColor3 = Color3.new(1,1,1)
+Mini.Font = Enum.Font.GothamBold; Mini.TextSize = 11; Instance.new("UICorner", Mini).CornerRadius = UDim.new(0, 4)
+Mini.MouseButton1Click:Connect(function() Main.Visible = not Main.Visible; Mini.Text = Main.Visible and "HIDE" or "SHOW" end)
+
+-- 5. JUMP REQUEST SETUP
+UserInputService.JumpRequest:Connect(function()
+    pcall(function()
+        if Toggles.InfJump and LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+            LocalPlayer.Character:FindFirstChildOfClass("Humanoid"):ChangeState(Enum.HumanoidStateType.Jumping)
+        end
+    end)
+end)
+
+-- 6. MOBILE SMOOTHNESS THROTTLE ENGINE
+local lastTick = 0
+local throttleRate = 0.03 -- Sets a processing ceiling equivalent to roughly ~30Hz calculation checks.
+-- This stops the mobile CPU from running empty mathematical checks over 60 times a second.
+
+RunService.Heartbeat:Connect(function()
+    local currentTick = os.clock()
+    if (currentTick - lastTick) < throttleRate then return end -- Gracefully skips calculation frame if CPU is backed up
+    lastTick = currentTick
+
+    pcall(function()
+        local MyChar = LocalPlayer.Character
+        local MyRoot = MyChar and MyChar:FindFirstChild("HumanoidRootPart")
+        local MyHum = MyChar and MyChar:FindFirstChildOfClass("Humanoid")
+        if not MyChar or not MyRoot then return end
+
+        if Toggles.Speed and MyHum then MyHum.WalkSpeed = 24 end
+
+        if Toggles.NoClip then
+            for _, child in ipairs(MyChar:GetChildren()) do
+                if child:IsA("BasePart") then child.CanCollide = false end
+            end
+        end
+
+        if Toggles.FullBright then
+            Lighting.Ambient = Color3.fromRGB(255, 255, 255)
+            Lighting.OutdoorAmbient = Color3.fromRGB(255, 255, 255)
+            Lighting.ClockTime = 14
+        end
+
+        -- Gather players directly to minimize loop indexing garbage collection allocation
+        local allPlayers = Players:GetPlayers()
+        for i = 1, #allPlayers do
+            local targetPlayer = allPlayers[i]
+            if targetPlayer ~= LocalPlayer and targetPlayer.Character then
+                local tChar = targetPlayer.Character
+                local tHead = tChar:FindFirstChild("Head") or tChar:FindFirstChild("FakeHead")
+                local tRoot = tChar:FindFirstChild("HumanoidRootPart")
+                local tHum = tChar:FindFirstChildOfClass("Humanoid")
+
+                if tHead and tRoot and tHum and tHum.Health > 0 then
+                    local distance = (MyRoot.Position - tRoot.Position).Magnitude
+
+                    if Toggles.Hitbox then
+                        tHead.Size = TargetSize
+                        tHead.CanCollide = false
+                        if Toggles.ShowHitbox then
+                            if tHead.Transparency ~= 0.5 then
+                                tHead.Transparency = 0.5
+                                tHead.Material = Enum.Material.Neon
+                                tHead.Color = Color3.fromRGB(255, 0, 120)
+                            end
+                        else
+                            if tHead.Transparency ~= 0 then
+                                tHead.Transparency = 0
+                                tHead.Material = Enum.Material.Plastic
+                            end
+                        end
+                    else
+                        if tHead.Size == TargetSize then
+                            tHead.Size = Vector3.new(2, 1, 1)
+                            tHead.Transparency = 0
+                            tHead.Material = Enum.Material.Plastic
+                        end
+                    end
+
+                    -- FAST MOBILE EXECUTOR ALIGNED KILL AURA
+                    if Toggles.Killaura and distance <= 16 then
+                        if Remotes.Combat then
+                            task.spawn(function() Remotes.Combat:FireServer(tHead) end)
+                            task.spawn(function() Remotes.Combat:FireServer(tHead) end)
+                        else
+                            local Tool = MyChar:FindFirstChildOfClass("Tool")
+                            if Tool then 
+                                task.spawn(function() Tool:Activate() end)
+                            end
+                        end
+                    end
+
+                    if Toggles.AutoBlock and distance <= 11 then
+                        if Remotes.Block then Remotes.Block:FireServer(true) end
+                    end
+
+                    if Toggles.AutoStomp and tHum.Health < 12 and distance <= 7 then
+                        if Remotes.Stomp then Remotes.Stomp:FireServer() end
+                    end
+                end
+            end
+        end
+    end)
+end)
+
+task.spawn(function()
+    while task.wait(15) do ScanRemotes() end -- Slowed background scan rate to save battery and performance on mobile
+end)
